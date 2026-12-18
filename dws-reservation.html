@@ -877,7 +877,8 @@ node_conf:
       if (selectedAcc && selectedAcc.isTpu) {
         const regions = Array.from(new Set(Array.from(state.selectedZones).map(z => z.substring(0, z.lastIndexOf('-')))));
         const regionList = regions.join(' ');
-        const durDays = Math.max(1, Math.round((parseInt(state.maxRun, 10) || 604800) / 86400));
+        const durSecs = parseInt(state.maxRun, 10) || 604800;
+        const durDays = Math.max(1, Math.round(durSecs / 86400));
         const tpuScript = `#!/usr/bin/env bash
 # ==============================================================================
 # tpu-calendar-reservations.sh — Cloud TPU Live Capacity Check & Calendar Mode
@@ -934,7 +935,7 @@ cat <<EOF
 #   --planning-status=SUBMITTED \\
 #   --require-specific-reservation \\
 #   --start-time="\${START_FROM}T00:00:00Z" \\
-#   --duration="${durDays}d"
+#   --duration="${durSecs}"
 EOF
 `;
         document.getElementById('generatedFileName').textContent = 'tpu-calendar-reservations.sh';
