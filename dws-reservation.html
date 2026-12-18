@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GCP DWS Flex Reservation Architect (Slurm & GKE)</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>GCP DWS Reservation &amp; Cloud TPU Calendar Architect</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -168,6 +168,10 @@
       
       <!-- Top Actions & Navigation Switcher -->
       <div class="flex flex-wrap items-center gap-2.5">
+        <a href="tpu-capacity-explorer.html" class="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 text-sm font-semibold text-indigo-300 hover:bg-indigo-500/20 transition flex items-center gap-1.5">
+          <span>🔍</span>
+          <span>TPU Capacity</span>
+        </a>
         <a href="flex-spray.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-sm font-medium hover:border-sky-500 transition flex items-center gap-1.5 text-muted-custom hover:text-[var(--text)]">
           <span>⚡</span>
           <span>Flex Spray</span>
@@ -221,7 +225,7 @@
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
               1. Target Accelerator SKU
             </h2>
-            <span class="text-xs text-muted-custom">Select primary GPU</span>
+            <span class="text-xs text-muted-custom">Select primary TPU or GPU</span>
           </div>
           
           <div class="space-y-2" id="acceleratorList">
@@ -620,6 +624,66 @@ node_conf:
   <script>
     const ACCELERATORS = [
       {
+        id: 'v6e-1',
+        name: 'Cloud TPU v6e Trillium (1 chip · ct6e-standard-1t)',
+        family: 'TPU v6e',
+        isTpu: true,
+        tpuVersion: 'V6E',
+        chipCount: 1,
+        vram: '32 GB HBM (44 vCPU / 176 GB RAM)',
+        network: 'DWS Calendar Mode (0 TPU quota)',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'europe-west4-a', 'asia-northeast1-b', 'southamerica-west1-a'],
+        bestFor: 'Single-chip TPU dev, prototyping & inference'
+      },
+      {
+        id: 'v6e-4',
+        name: 'Cloud TPU v6e Trillium (4 chips · ct6e-standard-4t)',
+        family: 'TPU v6e',
+        isTpu: true,
+        tpuVersion: 'V6E',
+        chipCount: 4,
+        vram: '128 GB HBM (180 vCPU / 720 GB RAM)',
+        network: '2x2 ICI 800 GBps/chip · Calendar Mode',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'europe-west4-a', 'asia-northeast1-b', 'southamerica-west1-a'],
+        bestFor: 'Multi-chip training, TorchTPU/JAX & workshop labs'
+      },
+      {
+        id: 'v6e-8',
+        name: 'Cloud TPU v6e Trillium (8 chips · ct6e-standard-8t)',
+        family: 'TPU v6e',
+        isTpu: true,
+        tpuVersion: 'V6E',
+        chipCount: 8,
+        vram: '256 GB HBM',
+        network: '2x4 ICI · DWS Calendar Mode',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'europe-west4-a', 'asia-northeast1-b', 'southamerica-west1-a'],
+        bestFor: 'LLM fine-tuning & distributed inference'
+      },
+      {
+        id: 'v5litepod-4',
+        name: 'Cloud TPU v5e Lite (4 chips · ct5lp-hightpu-4t)',
+        family: 'TPU v5e',
+        isTpu: true,
+        tpuVersion: 'V5E',
+        chipCount: 4,
+        vram: '64 GB HBM',
+        network: '2x2 ICI · DWS Calendar Mode',
+        zones: ['us-central1-a', 'us-south1-a', 'us-west1-c', 'us-west4-a', 'europe-west4-b'],
+        bestFor: 'Cost-efficient TPU inference & fine-tuning'
+      },
+      {
+        id: 'v5p-8',
+        name: 'Cloud TPU v5p (8 chips · 2 hosts)',
+        family: 'TPU v5p',
+        isTpu: true,
+        tpuVersion: 'V5P',
+        chipCount: 8,
+        vram: '760 GB HBM (95 GB/chip)',
+        network: '3D Torus ICI · DWS Calendar Mode',
+        zones: ['us-central1-a', 'us-east5-a', 'europe-west4-b'],
+        bestFor: 'Large-scale foundation model training'
+      },
+      {
         id: 'a3-ultragpu-8g',
         name: 'NVIDIA H200 (8x 141GB)',
         family: 'Hopper Ultra',
@@ -676,7 +740,7 @@ node_conf:
     ];
 
     const state = {
-      selectedSku: 'a3-megagpu-8g',
+      selectedSku: 'v6e-1',
       selectedZones: new Set(),
       projectId: '${PROJECT_ID:-my-project}',
       prefix: 'res-dws',
@@ -808,6 +872,78 @@ node_conf:
 
     function generateScript() {
       const candidateZones = Array.from(state.selectedZones).join(' ');
+      const selectedAcc = ACCELERATORS.find(a => a.id === state.selectedSku);
+
+      if (selectedAcc && selectedAcc.isTpu) {
+        const regions = Array.from(new Set(Array.from(state.selectedZones).map(z => z.substring(0, z.lastIndexOf('-')))));
+        const regionList = regions.join(' ');
+        const durDays = Math.max(1, Math.round((parseInt(state.maxRun, 10) || 604800) / 86400));
+        const tpuScript = `#!/usr/bin/env bash
+# ==============================================================================
+# tpu-calendar-reservations.sh — Cloud TPU Live Capacity Check & Calendar Mode
+# ==============================================================================
+# TPU Target:    ${selectedAcc.name} (${selectedAcc.tpuVersion}, ${selectedAcc.chipCount} chip(s))
+# Duration:      ${durDays} day(s) (Calendar Mode supports 1-90 days; 0 TPU quota required)
+# Description:   1) Queries live Cloud TPU Calendar Mode availability per region.
+#                2) Prints ready-to-run future-reservations create command.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="\${PROJECT_ID:-${state.projectId}}"
+TPU_VERSION="${selectedAcc.tpuVersion}"
+CHIP_COUNT="${selectedAcc.chipCount}"
+PREFIX="${state.prefix}"
+REGIONS=(${regionList || 'us-east5 us-east1'})
+START_FROM="\$(date -u -d '+1 day' +%Y-%m-%d 2>/dev/null || date -u -v+1d +%Y-%m-%d)"
+START_TO="\$(date -u -d '+30 days' +%Y-%m-%d 2>/dev/null || date -u -v+30d +%Y-%m-%d)"
+
+echo "========================================================================"
+echo " Cloud TPU DWS Calendar Mode — Live Capacity Scanner"
+echo " Project:    \${PROJECT_ID}"
+echo " TPU:        \${TPU_VERSION} (\${CHIP_COUNT} chips)"
+echo " Window:     \${START_FROM} .. \${START_TO} (${durDays}d)"
+echo " Regions:    \${REGIONS[*]}"
+echo "========================================================================"
+
+for reg in "\${REGIONS[@]}"; do
+  echo ">>> Scanning live Calendar Mode capacity in \${reg}..."
+  gcloud compute advice calendar-mode \\
+    --project="\${PROJECT_ID}" \\
+    --region="\${reg}" \\
+    --tpu-version="\${TPU_VERSION}" \\
+    --chip-count="\${CHIP_COUNT}" \\
+    --start-time-range="from=\${START_FROM},to=\${START_TO}" \\
+    --duration-range="min=1d,max=${durDays}d" \\
+    --format="yaml(recommendations)" || echo "  [No open slots in \${reg} for this window]"
+  echo
+done
+
+echo ">>> Existing Future Reservations in \${PROJECT_ID}:"
+gcloud compute future-reservations list --project="\${PROJECT_ID}" \\
+  --format="table(name,zone,status.procurementStatus,timeWindow.startTime,timeWindow.endTime)" || true
+
+cat <<EOF
+
+# To book an open slot found above (uncomment and set ZONE / START_TIME / END_TIME):
+# gcloud compute future-reservations create "\${PREFIX}-${selectedAcc.id}-\$(date +%Y%m%d)" \\
+#   --project="\${PROJECT_ID}" \\
+#   --zone="${Array.from(state.selectedZones)[0] || 'us-east5-a'}" \\
+#   --tpu-version="\${TPU_VERSION}" \\
+#   --chip-count="\${CHIP_COUNT}" \\
+#   --reservation-mode=CALENDAR \\
+#   --planning-status=SUBMITTED \\
+#   --require-specific-reservation \\
+#   --start-time="\${START_FROM}T00:00:00Z" \\
+#   --duration="${durDays}d"
+EOF
+`;
+        document.getElementById('generatedFileName').textContent = 'tpu-calendar-reservations.sh';
+        document.getElementById('codeOutput').textContent = tpuScript;
+        updateCodeLineCount();
+        return;
+      }
+
+      document.getElementById('generatedFileName').textContent = 'flex-reservations.sh';
       const skipCheckSnippet = state.skipIfPending ? `
   # Check if reservation is already pending or active in this zone
   PENDING=\$(gcloud compute reservations list --project="\${PROJECT_ID}" \\
@@ -923,7 +1059,7 @@ if [[ \${#ZONES[@]} -eq 0 ]]; then
   echo "ERROR: No zones selected. Please specify at least one zone." >&2
   exit 1
 fi
-\${quotaCheckSnippet}
+${quotaCheckSnippet}
 for zone in "\${ZONES[@]}"; do
 ${skipCheckSnippet}
   RES_NAME="\${PREFIX}-\${zone//-/}-\$(date +%s)"

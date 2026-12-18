@@ -30,9 +30,10 @@ Navigate to [http://localhost:8080](http://localhost:8080).
 
 | Tool | File | Focus Areas |
 | :--- | :--- | :--- |
+| **Cloud TPU Live Capacity Explorer** | [`tpu-capacity-explorer.html`](tpu-capacity-explorer.html) | Live DWS Calendar Mode availability scanner (`gcloud compute advice calendar-mode`) for TPU v6e, v5e, and v5p, zonal `tpu.googleapis.com` quota checks, cost comparison, booking/VM scripts, and in-browser JSON slot visualizer |
 | **Cluster Toolkit Blueprint Generator** | [`cluster-toolkit-ui.html`](cluster-toolkit-ui.html) | Slurm on GCP, GKE AI Hypercompute, Cloud Batch, Lustre, Parallelstore, Filestore, TPU/GPU shapes (`ANY_SINGLE_ZONE` guardrails), automated deployment scripts |
-| **DWS Flex-Spray Script Architect** | [`flex-spray.html`](flex-spray.html) / [`gpu-spray-generator.html`](gpu-spray-generator.html) | Dynamic Workload Scheduler (DWS) Flex-Start multi-zone capacity spraying, automatic loser cancellation, H100 / A100 / L4 provisioning |
-| **DWS Flex Reservation Architect** | [`dws-reservation.html`](dws-reservation.html) | DWS Calendar & Flex reservation planning, Slurm partition config, GKE Kueue integration, slot alignment & capacity hunting |
+| **DWS Flex-Spray Script Architect** | [`flex-spray.html`](flex-spray.html) / [`spot-spray.html`](spot-spray.html) / [`gpu-spray-generator.html`](gpu-spray-generator.html) | Cloud TPU Queued Resources (`v6e`, `v5e`, `v5p`) & GPU DWS Flex-Start / Spot multi-zone capacity hunting with automatic loser cancellation |
+| **DWS Reservation & TPU Calendar Architect** | [`dws-reservation.html`](dws-reservation.html) | Cloud TPU DWS Calendar Mode capacity scanning & reservation booking + GPU DWS Flex reservations for Slurm and GKE Kueue |
 | **Colab Enterprise & Workbench Architect** | [`colab-workbench.html`](colab-workbench.html) | GCP Colab Enterprise runtimes, Vertex AI Workbench instances, custom GPU shapes, VPC Service Controls, persistent disks |
 | **Fast Science Landing Zone Builder** | [`fast-science-builder.html`](fast-science-builder.html) | Research computing landing zones, production Terraform modules, VPC security layouts, research compliance regimes |
 | **Fast Science Datasets Hub** | [`fast-science-datasets.html`](fast-science-datasets.html) | Scientific data ingestion, Storage Transfer Service (STS) orchestration, AlphaFold / TCGA / PDB mirroring to GCS buckets |

@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GCP Cloud TPU Live Capacity &amp; DWS Calendar Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --code-bg: #0b1120;
+    }
+    .light {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --code-bg: #f1f5f9;
+    }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .bg-card-custom { background-color: var(--card); }
+    .border-custom { border-color: var(--border); }
+    .text-muted-custom { color: var(--muted); }
+    .bg-code-custom { background-color: var(--code-bg); }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .light .text-slate-100, .light .text-slate-200 { color: #0f172a !important; }
+    .light .text-slate-300 { color: #334155 !important; }
+    .light .text-slate-400 { color: #475569 !important; }
+    .light pre, .light code { color: #0f172a !important; }
+    .light input, .light select, .light textarea {
+      color: #0f172a !important;
+      background-color: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+  </style>
+</head>
+<body class="p-4 md:p-8 transition-colors duration-200">
+  <div class="max-w-7xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header class="bg-card-custom border border-custom rounded-2xl p-6 shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 bg-indigo-500/15 text-indigo-400 rounded-xl border border-indigo-500/30">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight">Cloud TPU Live Capacity Explorer</h1>
+            <span class="badge bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">v6e · v5e · v5p</span>
+            <span class="badge bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">DWS Calendar Mode</span>
+          </div>
+          <p class="text-muted-custom text-sm mt-0.5">Scan live Cloud TPU Calendar Mode slots, check zonal TPU quotas, compare pricing, and visualize capacity JSON in-browser</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="index.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-xs font-medium hover:border-indigo-500 transition text-muted-custom hover:text-white">🏠 Portal</a>
+        <span class="px-3 py-1.5 rounded-lg bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-xs font-semibold">🔍 TPU Capacity</span>
+        <a href="dws-reservation.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-xs font-medium hover:border-sky-500 transition text-muted-custom hover:text-white">📋 DWS Reservations</a>
+        <a href="flex-spray.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-xs font-medium hover:border-sky-500 transition text-muted-custom hover:text-white">⚡ Flex Spray</a>
+        <a href="spot-spray.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-xs font-medium hover:border-emerald-500 transition text-muted-custom hover:text-white">🎯 Spot Spray</a>
+        <button id="themeToggle" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-xs font-medium hover:border-indigo-500 transition flex items-center gap-1.5">
+          <span id="themeIcon">☀️</span><span id="themeText">Light</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Tabs -->
+    <nav class="flex border-b border-custom gap-2 overflow-x-auto pb-1">
+      <button class="main-tab px-4 py-2 font-semibold text-sm border-b-2 border-indigo-500 text-indigo-400 transition" data-tab="scanner">
+        1. Capacity Scanner &amp; Scripts
+      </button>
+      <button class="main-tab px-4 py-2 font-semibold text-sm border-b-2 border-transparent text-muted-custom hover:text-white transition" data-tab="visualizer">
+        2. Live JSON Slot Visualizer
+      </button>
+      <button class="main-tab px-4 py-2 font-semibold text-sm border-b-2 border-transparent text-muted-custom hover:text-white transition" data-tab="reference">
+        3. Cloud TPU Zones &amp; Rules
+      </button>
+    </nav>
+
+    <!-- TAB 1: Capacity Scanner & Scripts -->
+    <div id="tab-scanner" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Controls (5 cols) -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- TPU Version & Slice Size -->
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              1. TPU Generation &amp; Chip Count
+            </h2>
+            <span id="gceShapeBadge" class="badge bg-slate-700/60 text-sky-300 font-mono">ct6e-standard-1t</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2" id="tpuVersionCards"></div>
+
+          <div class="grid grid-cols-2 gap-3 text-xs pt-1">
+            <div>
+              <label class="block font-medium mb-1">Chip Count (Topology)</label>
+              <select id="chipCountSelect" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500"></select>
+            </div>
+            <div>
+              <label class="block font-medium mb-1">Workload Type</label>
+              <select id="workloadTypeSelect" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+                <option value="BATCH" selected>BATCH (Training / Eval)</option>
+                <option value="SERVING">SERVING (Inference)</option>
+              </select>
+            </div>
+          </div>
+          <p id="tpuSpecSummary" class="text-[11px] text-muted-custom bg-code-custom border border-custom rounded-lg p-2.5 font-mono"></p>
+        </div>
+
+        <!-- Regions & Zones -->
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+              2. Target Regions &amp; Zones
+            </h2>
+            <div class="flex gap-1 text-[11px]">
+              <button type="button" id="btnRegionsUS" class="px-2 py-1 rounded border border-custom hover:border-indigo-500">US Only</button>
+              <button type="button" id="btnRegionsAll" class="px-2 py-1 rounded border border-custom hover:border-indigo-500">All</button>
+              <button type="button" id="btnRegionsClear" class="px-2 py-1 rounded border border-custom hover:border-indigo-500">Clear</button>
+            </div>
+          </div>
+
+          <div id="regionList" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+
+          <div id="zoneNotice" class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg p-2.5"></div>
+        </div>
+
+        <!-- Project, Network & Search Window -->
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-4">
+          <h2 class="text-sm font-bold flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            3. Project &amp; Calendar Mode Window
+          </h2>
+
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="col-span-2">
+              <div class="flex justify-between items-center mb-1">
+                <label class="font-medium">GCP Project ID</label>
+                <label class="flex items-center gap-1.5 text-[11px] text-muted-custom cursor-pointer">
+                  <input type="checkbox" id="optSaveLocal" class="accent-indigo-500">
+                  <span>Remember in browser localStorage</span>
+                </label>
+              </div>
+              <input type="text" id="paramProjectId" value="${PROJECT_ID:-my-tpu-project}" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+              <label class="block font-medium mb-1">Search Start From</label>
+              <input type="date" id="paramStartFrom" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block font-medium mb-1">Search Start To</label>
+              <input type="date" id="paramStartTo" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+              <label class="block font-medium mb-1">Min Duration (days)</label>
+              <input type="number" id="paramMinDays" value="7" min="1" max="90" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block font-medium mb-1">Max Duration (days)</label>
+              <input type="number" id="paramMaxDays" value="30" min="1" max="90" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+
+            <div>
+              <label class="block font-medium mb-1">VPC Network</label>
+              <input type="text" id="paramNetwork" value="default" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+            <div>
+              <label class="block font-medium mb-1">Subnetwork (optional)</label>
+              <input type="text" id="paramSubnet" placeholder="e.g. tpu-subnet" class="w-full bg-code-custom border border-custom rounded-lg p-2 font-mono text-xs focus:outline-none focus:border-indigo-500">
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs cursor-pointer pt-1">
+            <input type="checkbox" id="optInternalIps" checked class="accent-indigo-500">
+            <span>Enforce internal-only IPs (<code>--no-address</code> / <code>--internal-ips</code>) for org-policy compliance</span>
+          </label>
+        </div>
+
+        <!-- Live Pricing Estimator -->
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              4. Estimated Cost Comparison (US List Rates)
+            </h2>
+            <span id="costWindowLabel" class="text-[11px] font-mono text-muted-custom"></span>
+          </div>
+          <div id="pricingGrid" class="grid grid-cols-2 gap-2.5 text-xs"></div>
+          <p class="text-[10px] text-muted-custom">Reference US list pricing from cloud.google.com/tpu/pricing. Host vCPU/RAM is bundled into the TPU chip-hour rate. Calendar Mode bills 24/7 for the booked window and requires zero TPU quota.</p>
+        </div>
+
+      </section>
+
+      <!-- Right Output Panel (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col">
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 shadow-xl flex-1 flex flex-col space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-custom">
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button type="button" class="script-tab px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold" data-script="scan">1. Live Capacity Scanner</button>
+              <button type="button" class="script-tab px-3 py-1.5 rounded-lg text-muted-custom hover:text-white border border-transparent" data-script="book">2. Book Calendar Mode</button>
+              <button type="button" class="script-tab px-3 py-1.5 rounded-lg text-muted-custom hover:text-white border border-transparent" data-script="launch">3. Launch TPU VM</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btnCopyCode" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">Copy Script</button>
+              <button id="btnDownloadCode" class="px-3 py-1.5 rounded-lg border border-custom hover:border-indigo-500 text-xs font-semibold transition">Download .sh</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs font-mono">
+            <span id="activeFilename" class="text-indigo-400 font-bold">check-tpu-capacity.sh</span>
+            <span id="lineCountBadge" class="text-muted-custom">0 lines</span>
+          </div>
+
+          <pre class="bg-code-custom text-slate-200 border border-custom rounded-xl p-4 font-mono text-xs overflow-auto flex-1 min-h-[560px] leading-relaxed"><code id="scriptOutput"></code></pre>
+
+          <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs space-y-1">
+            <div class="font-bold text-indigo-300">How to view live TPU capacity in 30 seconds:</div>
+            <ol class="list-decimal pl-4 text-muted-custom space-y-0.5">
+              <li>Run <code class="text-slate-200">bash check-tpu-capacity.sh</code> in <strong>Google Cloud Shell</strong> (or any authenticated terminal with <code>gcloud</code> + <code>jq</code>).</li>
+              <li>Inspect the live terminal summary table of open Calendar Mode slots, supported TPU shapes, and zonal quotas.</li>
+              <li>Copy the generated <code class="text-slate-200">tpu_capacity_report.json</code> into Tab <strong>2. Live JSON Slot Visualizer</strong> to browse slots visually and generate 1-click booking commands.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: Live JSON Slot Visualizer -->
+    <div id="tab-visualizer" class="tab-panel hidden space-y-5">
+      <div class="bg-card-custom border border-custom rounded-2xl p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-indigo-300">Visualize Live <code>gcloud compute advice calendar-mode</code> Output</h2>
+            <p class="text-xs text-muted-custom mt-0.5">Paste the contents of <code>tpu_capacity_report.json</code> (from <code>check-tpu-capacity.sh</code>) or raw <code>gcloud compute advice calendar-mode --format=json</code> output below.</p>
+          </div>
+          <div class="flex gap-2 text-xs">
+            <button id="btnLoadSampleJson" class="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 font-semibold">Load Sample Output</button>
+            <button id="btnParseJson" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">Visualize Slots</button>
+            <button id="btnClearJson" class="px-3 py-1.5 rounded-lg border border-custom hover:border-slate-500 text-muted-custom">Clear</button>
+          </div>
+        </div>
+
+        <textarea id="jsonInput" rows="8" placeholder='Paste tpu_capacity_report.json or gcloud compute advice calendar-mode --format=json output here...' class="w-full bg-code-custom border border-custom rounded-xl p-3 font-mono text-xs focus:outline-none focus:border-indigo-500"></textarea>
+
+        <div id="vizError" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-mono"></div>
+
+        <div id="vizResults" class="space-y-4">
+          <div class="text-xs text-muted-custom text-center py-8 border border-dashed border-custom rounded-xl">
+            Paste JSON output above and click <strong>Visualize Slots</strong> (or click <strong>Load Sample Output</strong> to preview).
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: Cloud TPU Zones & Rules -->
+    <div id="tab-reference" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-2">
+          <h3 class="font-bold text-sm text-indigo-300">TPU v6e (Trillium)</h3>
+          <p class="text-muted-custom">32 GB HBM per chip · 1, 4, 8, 16, 32, 64, 128, 256 chips (note: 2 chips is not a valid shape).</p>
+          <p><strong>Calendar Mode Zones:</strong> <code class="text-emerald-300">us-east5-a</code>, <code class="text-emerald-300">us-east5-b</code>, <code class="text-emerald-300">us-east1-d</code>, <code>europe-west4-a</code>, <code>asia-northeast1-b</code>, <code>southamerica-west1-a</code></p>
+          <p class="text-amber-300">Note: <code>us-central1-b</code> supports On-Demand/Queued v6e but is excluded from self-service Calendar Mode.</p>
+          <p><strong>GCE Shapes:</strong> <code>ct6e-standard-1t</code> (44 vCPU, 176 GB RAM), <code>ct6e-standard-4t</code> (180 vCPU, 720 GB RAM), <code>ct6e-standard-8t</code>.</p>
+        </div>
+
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-2">
+          <h3 class="font-bold text-sm text-sky-300">DWS Calendar Mode Guardrails</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-300">
+            <li><strong>Zero TPU Quota Required:</strong> Only standard <code>INSTANCES</code>, disk, and IP quotas apply.</li>
+            <li><strong>Lead Time &amp; Approval:</strong> 6-hour minimum lead time for TPUs; auto-approves in ~1 minute when inventory is open.</li>
+            <li><strong>Duration &amp; Lookahead:</strong> 1 to 90 days; searchable up to 120 days ahead.</li>
+            <li><strong>Fixed &amp; Non-Resizable:</strong> Chip count cannot be resized in place — book sequential blocks (e.g., 1-chip Phase 1 + 4-chip Phase 2) to avoid overlap billing.</li>
+            <li><strong>Cancellation Rules:</strong> Free cancel if &gt;30 days before start, or within 24h of approval while &ge;4 days before start. Active reservations cannot be cancelled early.</li>
+          </ul>
+        </div>
+
+        <div class="bg-card-custom border border-custom rounded-2xl p-5 space-y-2">
+          <h3 class="font-bold text-sm text-emerald-300">Consumption Modes &amp; Persistence</h3>
+          <ul class="list-disc pl-4 space-y-1 text-slate-300">
+            <li><strong>Calendar Mode (30% off):</strong> Guaranteed capacity for planned 1–90 day blocks, zero quota needed.</li>
+            <li><strong>Flex-Start (~50% off):</strong> Pay $0 while queued, guaranteed non-preemptible once running (up to 7 days), requires preemptible TPU quota.</li>
+            <li><strong>Spot (~60% off):</strong> Interruptible; best only for checkpointed short jobs.</li>
+            <li><strong>4-Chip Aggregate Flexibility:</strong> A 4-chip v6e Calendar reservation can run <code>1 x ct6e-standard-4t</code> OR up to <code>4 x ct6e-standard-1t</code> (delete all 1t VMs and wait ~2–3 min before binding a 4t VM).</li>
+            <li><strong>Checkpoints:</strong> TPU VMs cannot be stopped and restarted — store checkpoints on Cloud Storage (GCS) or a separate non-auto-delete disk.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const TPU_CATALOG = {
+      V6E: {
+        name: 'TPU v6e (Trillium)',
+        hbmPerChip: 32,
+        runtime: 'v2-alpha-tpuv6e',
+        accelPrefix: 'v6e',
+        chips: [1, 4, 8, 16, 32, 64, 128, 256],
+        pricing: { calendar: 1.89, flex: 1.35, spot: 1.08, onDemand: 2.70 },
+        regions: [
+          { region: 'us-east5', zones: ['us-east5-a', 'us-east5-b'], geo: 'US', calendarSupported: true, label: 'Columbus, OH' },
+          { region: 'us-east1', zones: ['us-east1-d'], geo: 'US', calendarSupported: true, label: 'South Carolina' },
+          { region: 'europe-west4', zones: ['europe-west4-a'], geo: 'EU', calendarSupported: true, label: 'Netherlands' },
+          { region: 'asia-northeast1', zones: ['asia-northeast1-b'], geo: 'APAC', calendarSupported: true, label: 'Tokyo' },
+          { region: 'southamerica-west1', zones: ['southamerica-west1-a'], geo: 'LATAM', calendarSupported: true, label: 'Santiago' }
+        ],
+        notice: 'Self-service v6e Calendar Mode US zones: us-east5-a, us-east5-b, us-east1-d. (us-central1-b is excluded from Calendar Mode.)'
+      },
+      V5E: {
+        name: 'TPU v5e (v5litepod)',
+        hbmPerChip: 16,
+        runtime: 'v2-alpha-tpuv5-lite',
+        accelPrefix: 'v5litepod',
+        chips: [1, 4, 8, 16, 32, 64],
+        pricing: { calendar: 0.84, flex: 0.60, spot: 0.48, onDemand: 1.20 },
+        regions: [
+          { region: 'us-central1', zones: ['us-central1-a'], geo: 'US', calendarSupported: true, label: 'Iowa' },
+          { region: 'us-south1', zones: ['us-south1-a'], geo: 'US', calendarSupported: true, label: 'Dallas' },
+          { region: 'us-west1', zones: ['us-west1-c'], geo: 'US', calendarSupported: true, label: 'Oregon' },
+          { region: 'us-west4', zones: ['us-west4-a'], geo: 'US', calendarSupported: true, label: 'Las Vegas' },
+          { region: 'europe-west4', zones: ['europe-west4-b'], geo: 'EU', calendarSupported: true, label: 'Netherlands' }
+        ],
+        notice: 'TPU v5e offers 16 GB HBM/chip and broad US multi-region availability for inference and light/medium training.'
+      },
+      V5P: {
+        name: 'TPU v5p',
+        hbmPerChip: 95,
+        runtime: 'v2-alpha-tpuv5',
+        accelPrefix: 'v5p',
+        chips: [8, 16, 32, 64, 128],
+        pricing: { calendar: 2.94, flex: 2.10, spot: 1.68, onDemand: 4.20 },
+        regions: [
+          { region: 'us-central1', zones: ['us-central1-a'], geo: 'US', calendarSupported: true, label: 'Iowa' },
+          { region: 'us-east5', zones: ['us-east5-a'], geo: 'US', calendarSupported: true, label: 'Columbus, OH' },
+          { region: 'europe-west4', zones: ['europe-west4-b'], geo: 'EU', calendarSupported: true, label: 'Netherlands' }
+        ],
+        notice: 'TPU v5p starts at 8 chips (v5p-8, 95 GB HBM/chip) and is optimized for large-scale multi-host training.'
+      }
+    };
+
+    function isoDateOffset(days) {
+      const d = new Date(Date.now() + days * 86400000);
+      return d.toISOString().slice(0, 10);
+    }
+
+    const state = {
+      tpuVersion: 'V6E',
+      chipCount: 1,
+      workloadType: 'BATCH',
+      selectedRegions: new Set(['us-east5', 'us-east1']),
+      projectId: localStorage.getItem('tpu_explorer_project_id') || '${PROJECT_ID:-my-tpu-project}',
+      startFrom: isoDateOffset(1),
+      startTo: isoDateOffset(31),
+      minDays: 7,
+      maxDays: 30,
+      network: 'default',
+      subnet: '',
+      internalIps: true,
+      activeScript: 'scan'
+    };
+
+    function getGceMachineType(ver, chips) {
+      if (ver === 'V6E' && [1, 4, 8].includes(Number(chips))) return `ct6e-standard-${chips}t`;
+      if (ver === 'V5E' && [1, 4, 8].includes(Number(chips))) return `ct5lp-hightpu-${chips}t`;
+      if (ver === 'V5P' && Number(chips) === 8) return 'ct5p-hightpu-4t (2 hosts)';
+      return `${TPU_CATALOG[ver].accelPrefix}-${chips} (multi-host)`;
+    }
+
+    function renderVersionCards() {
+      const el = document.getElementById('tpuVersionCards');
+      el.innerHTML = '';
+      Object.entries(TPU_CATALOG).forEach(([key, cfg]) => {
+        const active = state.tpuVersion === key;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2.5 rounded-xl border text-left transition ${active ? 'bg-indigo-500/15 border-indigo-500 text-white' : 'bg-code-custom border-custom text-muted-custom hover:border-slate-500'}`;
+        btn.innerHTML = `
+          <div class="font-bold text-xs">${key}</div>
+          <div class="text-[10px] opacity-80">${cfg.hbmPerChip} GB HBM/chip</div>
+        `;
+        btn.addEventListener('click', () => {
+          state.tpuVersion = key;
+          if (!cfg.chips.includes(Number(state.chipCount))) {
+            state.chipCount = cfg.chips[0];
+          }
+          state.selectedRegions = new Set(cfg.regions.filter(r => r.geo === 'US').map(r => r.region));
+          renderAll();
+        });
+        el.appendChild(btn);
+      });
+    }
+
+    function renderChipSelect() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const sel = document.getElementById('chipCountSelect');
+      sel.innerHTML = cfg.chips.map(c => `<option value="${c}" ${Number(state.chipCount) === c ? 'selected' : ''}>${c} chip${c > 1 ? 's' : ''} (${cfg.accelPrefix}-${c})</option>`).join('');
+      const totalHbm = cfg.hbmPerChip * Number(state.chipCount);
+      document.getElementById('gceShapeBadge').textContent = getGceMachineType(state.tpuVersion, state.chipCount);
+      document.getElementById('tpuSpecSummary').textContent = `${cfg.name} · ${state.chipCount} chip(s) · ${totalHbm} GB total HBM · Runtime: ${cfg.runtime}`;
+    }
+
+    function renderRegions() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const container = document.getElementById('regionList');
+      container.innerHTML = '';
+      cfg.regions.forEach(r => {
+        const checked = state.selectedRegions.has(r.region);
+        const row = document.createElement('label');
+        row.className = `flex items-center justify-between p-2.5 rounded-xl border cursor-pointer text-xs transition ${checked ? 'bg-sky-500/10 border-sky-500/50' : 'bg-code-custom border-custom hover:border-slate-500'}`;
+        row.innerHTML = `
+          <span class="flex items-center gap-2.5">
+            <input type="checkbox" value="${r.region}" ${checked ? 'checked' : ''} class="reg-check accent-sky-500">
+            <span>
+              <span class="font-mono font-bold ${checked ? 'text-sky-300' : 'text-slate-200'}">${r.region}</span>
+              <span class="text-muted-custom ml-1">(${r.label})</span>
+              <div class="text-[10px] font-mono text-muted-custom mt-0.5">Zones: ${r.zones.join(', ')}</div>
+            </span>
+          </span>
+          <span class="badge bg-slate-700/60 text-slate-300 font-mono text-[10px]">${r.geo}</span>
+        `;
+        container.appendChild(row);
+      });
+      container.querySelectorAll('.reg-check').forEach(chk => {
+        chk.addEventListener('change', e => {
+          if (e.target.checked) state.selectedRegions.add(e.target.value);
+          else state.selectedRegions.delete(e.target.value);
+          renderScript();
+        });
+      });
+      document.getElementById('zoneNotice').textContent = cfg.notice;
+    }
+
+    function renderPricing() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const chips = Number(state.chipCount);
+      const days = Math.max(1, Number(state.maxDays) || 1);
+      const hours = days * 24;
+      document.getElementById('costWindowLabel').textContent = `${chips} chip(s) × ${days}d (${hours}h)`;
+
+      const items = [
+        { label: 'DWS Calendar Mode', rate: cfg.pricing.calendar, color: 'text-emerald-300', badge: 'Guaranteed · 0 Quota' },
+        { label: 'DWS Flex-Start', rate: cfg.pricing.flex, color: 'text-sky-300', badge: '$0 Queued · <=7d' },
+        { label: 'Spot (Preemptible)', rate: cfg.pricing.spot, color: 'text-amber-300', badge: 'Interruptible' },
+        { label: 'On-Demand List', rate: cfg.pricing.onDemand, color: 'text-slate-300', badge: 'No Guarantee' }
+      ];
+
+      document.getElementById('pricingGrid').innerHTML = items.map(it => {
+        const hr = it.rate * chips;
+        const day = hr * 24;
+        const total = hr * hours;
+        return `
+          <div class="p-3 rounded-xl bg-code-custom border border-custom space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="font-bold ${it.color}">${it.label}</span>
+            </div>
+            <div class="font-mono text-sm font-bold text-white">$${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+            <div class="text-[10px] font-mono text-muted-custom">$${it.rate.toFixed(2)}/chip-hr · $${day.toFixed(2)}/day</div>
+            <div class="text-[10px] text-muted-custom">${it.badge}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getSelectedRegionObjs() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      return cfg.regions.filter(r => state.selectedRegions.has(r.region));
+    }
+
+    function buildScanScript() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const regObjs = getSelectedRegionObjs();
+      const regionsArr = regObjs.map(r => r.region).join(' ');
+      const zonesArr = regObjs.flatMap(r => r.zones).join(' ');
+
+      return `#!/usr/bin/env bash
+# ==============================================================================
+# check-tpu-capacity.sh — Live Cloud TPU Calendar Mode & Quota Scanner
+# ==============================================================================
+# TPU Version:  ${state.tpuVersion} (${cfg.name})
+# Chip Count:   ${state.chipCount} (${cfg.accelPrefix}-${state.chipCount} / ${getGceMachineType(state.tpuVersion, state.chipCount)})
+# Search Range: ${state.startFrom} to ${state.startTo} (Duration: ${state.minDays}d..${state.maxDays}d)
+# Requirements: gcloud CLI (authenticated) + jq
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="${state.projectId}"
+TPU_VERSION="${state.tpuVersion}"
+CHIP_COUNT="${state.chipCount}"
+WORKLOAD_TYPE="${state.workloadType}"
+START_FROM="${state.startFrom}"
+START_TO="${state.startTo}"
+MIN_DUR="${state.minDays}d"
+MAX_DUR="${state.maxDays}d"
+REPORT_FILE="tpu_capacity_report.json"
+
+REGIONS=(${regionsArr || 'us-east5 us-east1'})
+ZONES=(${zonesArr || 'us-east5-a us-east5-b us-east1-d'})
+
+echo "========================================================================"
+echo " Cloud TPU Live Capacity Scanner"
+echo " Project:       \${PROJECT_ID}"
+echo " TPU Target:    \${TPU_VERSION} (\${CHIP_COUNT} chips) | Workload: \${WORKLOAD_TYPE}"
+echo " Start Window:  \${START_FROM} .. \${START_TO} | Duration: \${MIN_DUR}..\${MAX_DUR}"
+echo " Regions:       \${REGIONS[*]}"
+echo "========================================================================"
+echo
+
+# 1. Scan DWS Calendar Mode Live Capacity across every selected region
+echo ">>> [1/4] Querying DWS Calendar Mode Advisor (Live Available Slots)..."
+TMP_RESULTS="[]"
+
+for region in "\${REGIONS[@]}"; do
+  echo "  -> Checking region: \${region}..."
+  OUT=\$(gcloud compute advice calendar-mode \\
+    --project="\${PROJECT_ID}" \\
+    --region="\${region}" \\
+    --tpu-version="\${TPU_VERSION}" \\
+    --chip-count="\${CHIP_COUNT}" \\
+    --workload-type="\${WORKLOAD_TYPE}" \\
+    --start-time-range="from=\${START_FROM},to=\${START_TO}" \\
+    --duration-range="min=\${MIN_DUR},max=\${MAX_DUR}" \\
+    --format="json" 2>&1) || {
+      echo "     [NO SLOTS / UNAVAILABLE] \${region}: \$(echo "\$OUT" | tr '\\n' ' ' | cut -c1-160)"
+      continue
+    }
+
+  COUNT=\$(echo "\$OUT" | jq '(.recommendations // .) | length' 2>/dev/null || echo 0)
+  echo "     [FOUND \${COUNT} RECOMMENDATION(S)] in \${region}"
+  echo "\$OUT" | jq -r '
+    (.recommendations // .)[] |
+    .shards[]? |
+    "       Zone: \\(.location // "n/a") | Start: \\(.startTime // "n/a") | End: \\(.endTime // "n/a") | Chips: \\(.tpuCount // .vmCount // "n/a")"
+  ' 2>/dev/null || echo "\$OUT"
+
+  TMP_RESULTS=\$(jq -n \\
+    --argjson acc "\$TMP_RESULTS" \\
+    --arg region "\$region" \\
+    --arg tpu "\$TPU_VERSION" \\
+    --argjson chips "\$CHIP_COUNT" \\
+    --argjson raw "\$OUT" \\
+    '\$acc + [{region: \$region, tpuVersion: \$tpu, chipCount: \$chips, advice: \$raw}]')
+done
+
+jq -n \\
+  --arg generatedAt "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\
+  --arg project "\$PROJECT_ID" \\
+  --arg tpuVersion "\$TPU_VERSION" \\
+  --argjson chipCount "\$CHIP_COUNT" \\
+  --argjson results "\$TMP_RESULTS" \\
+  '{generatedAt: \$generatedAt, project: \$project, tpuVersion: \$tpuVersion, chipCount: \$chipCount, results: \$results}' > "\$REPORT_FILE"
+
+echo
+echo ">>> Saved JSON report to \${REPORT_FILE} (paste into 'Live JSON Slot Visualizer' tab!)."
+echo
+
+# 2. Check Supported TPU Accelerator Types per Zone
+echo ">>> [2/4] Verifying Supported TPU Accelerator Types in Candidate Zones..."
+for zone in "\${ZONES[@]}"; do
+  MATCH=\$(gcloud compute tpus accelerator-types list \\
+    --project="\${PROJECT_ID}" \\
+    --zone="\${zone}" \\
+    --filter="type~${cfg.accelPrefix}" \\
+    --format="value(type)" 2>/dev/null | tr '\\n' ' ' || true)
+  echo "  \${zone}: \${MATCH:-none}"
+done
+echo
+
+# 3. Check Zonal TPU Quotas (tpu.googleapis.com)
+echo ">>> [3/4] Checking Zonal TPU Quotas (service: tpu.googleapis.com)..."
+gcloud beta quotas info list \\
+  --project="\${PROJECT_ID}" \\
+  --service=tpu.googleapis.com \\
+  --filter="quotaDisplayName~TPU" \\
+  --format="table(quotaId,quotaDisplayName,dimensionsInfos[0].details.value)" 2>/dev/null || \\
+  echo "  (Tip: enable cloudquotas.googleapis.com or inspect quotas in Cloud Console -> IAM & Admin -> Quotas)"
+echo
+
+# 4. List Existing Future Reservations & TPU Queued Resources
+echo ">>> [4/4] Listing Existing Future Reservations & TPU Queued Resources..."
+gcloud compute future-reservations list \\
+  --project="\${PROJECT_ID}" \\
+  --format="table(name,zone,status.procurementStatus,timeWindow.startTime,timeWindow.endTime)" 2>/dev/null || true
+
+for zone in "\${ZONES[@]}"; do
+  gcloud compute tpus queued-resources list \\
+    --project="\${PROJECT_ID}" \\
+    --zone="\${zone}" \\
+    --format="table(name,tpu.nodeSpec[0].node.acceleratorType,state.state)" 2>/dev/null || true
+done
+`;
+    }
+
+    function buildBookScript() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const regObjs = getSelectedRegionObjs();
+      const primaryZone = (regObjs[0] && regObjs[0].zones[0]) || 'us-east5-a';
+      const startIso = `${state.startFrom}T00:00:00Z`;
+      const endDate = new Date(new Date(startIso).getTime() + (Number(state.maxDays) || 7) * 86400000);
+      const endIso = endDate.toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const totalCost = (cfg.pricing.calendar * Number(state.chipCount) * (Number(state.maxDays) || 7) * 24).toFixed(2);
+
+      return `#!/usr/bin/env bash
+# ==============================================================================
+# book-tpu-calendar.sh — Submit Cloud TPU DWS Calendar Mode Reservation
+# ==============================================================================
+# IMPORTANT BILLING & CANCELLATION CHECK:
+#   - Zero TPU quota required; auto-approves in ~1 minute if slot is open.
+#   - Estimated list cost: \$${totalCost} (${state.chipCount}x ${state.tpuVersion} for ${state.maxDays}d @ \$${cfg.pricing.calendar.toFixed(2)}/chip-hr).
+#   - Cancellation allowed ONLY if >30d before start, OR <=24h post-approval
+#     while >=4 days before start. Active reservations cannot be cancelled early.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="${state.projectId}"
+ZONE="${primaryZone}"
+RES_NAME="tpu-${cfg.accelPrefix}-${state.chipCount}c-\$(date +%Y%m%d)"
+START_TIME="${startIso}"
+END_TIME="${endIso}"
+
+echo "About to submit DWS Calendar Mode TPU reservation:"
+echo "  Project:    \${PROJECT_ID}"
+echo "  Zone:       \${ZONE}"
+echo "  Name:       \${RES_NAME}"
+echo "  Hardware:   ${state.tpuVersion} x ${state.chipCount} chips"
+echo "  Window:     \${START_TIME} -> \${END_TIME}"
+echo "  Est. Cost:  \$${totalCost} (US list rate, billed 24/7 once active)"
+echo
+read -r -p "Confirm funding approval and submit reservation? (yes/no): " CONFIRM
+if [[ "\${CONFIRM}" != "yes" ]]; then
+  echo "Aborted. No reservation was created."
+  exit 0
+fi
+
+gcloud compute future-reservations create "\${RES_NAME}" \\
+  --project="\${PROJECT_ID}" \\
+  --zone="\${ZONE}" \\
+  --tpu-version="${state.tpuVersion}" \\
+  --chip-count="${state.chipCount}" \\
+  --workload-type="${state.workloadType}" \\
+  --reservation-mode=CALENDAR \\
+  --planning-status=SUBMITTED \\
+  --require-specific-reservation \\
+  --start-time="\${START_TIME}" \\
+  --end-time="\${END_TIME}"
+
+echo
+echo "Checking procurement status..."
+gcloud compute future-reservations describe "\${RES_NAME}" \\
+  --project="\${PROJECT_ID}" \\
+  --zone="\${ZONE}" \\
+  --format="yaml(name,status,timeWindow)"
+`;
+    }
+
+    function buildLaunchScript() {
+      const cfg = TPU_CATALOG[state.tpuVersion];
+      const regObjs = getSelectedRegionObjs();
+      const primaryZone = (regObjs[0] && regObjs[0].zones[0]) || 'us-east5-a';
+      const machineType = getGceMachineType(state.tpuVersion, state.chipCount);
+      const isSingleHostGce = (state.tpuVersion === 'V6E' || state.tpuVersion === 'V5E') && [1, 4, 8].includes(Number(state.chipCount));
+      const gceNetFlags = [
+        `  --network="${state.network || 'default'}"`,
+        state.subnet ? `  --subnet="${state.subnet}"` : null,
+        state.internalIps ? `  --no-address` : null
+      ].filter(Boolean).join(' \\\n');
+
+      const qrNetFlags = [
+        `  --network="${state.network || 'default'}"`,
+        state.subnet ? `  --subnetwork="${state.subnet}"` : null,
+        state.internalIps ? `  --internal-ips` : null
+      ].filter(Boolean).join(' \\\n');
+
+      return `#!/usr/bin/env bash
+# ==============================================================================
+# launch-tpu-vm.sh — Launch Reservation-Bound GCE TPU VM (or Queued Resource)
+# ==============================================================================
+# Notes:
+#   - For DWS Calendar Mode GCE TPU VMs, omit --accelerator and --max-run-duration.
+#   - TPU VMs cannot be stopped & restarted; persist checkpoints to GCS.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="${state.projectId}"
+ZONE="${primaryZone}"
+VM_NAME="tpu-${cfg.accelPrefix}-${state.chipCount}c-\$(date +%m%d%H%M)"
+RESERVATION_NAME="<YOUR_ACTIVE_RESERVATION_NAME>"
+
+${isSingleHostGce ? `# Option A: GCE Reservation-Bound TPU VM (for active DWS Calendar reservation)
+gcloud compute instances create "\${VM_NAME}" \\
+  --project="\${PROJECT_ID}" \\
+  --zone="\${ZONE}" \\
+  --machine-type="${machineType}" \\
+  --provisioning-model=RESERVATION_BOUND \\
+  --reservation-affinity=specific \\
+  --reservation="\${RESERVATION_NAME}" \\
+  --instance-termination-action=DELETE \\
+${gceNetFlags}
+` : `# Multi-host slice (${cfg.accelPrefix}-${state.chipCount}): use Cloud TPU Queued Resources with --reserved
+gcloud compute tpus queued-resources create "\${VM_NAME}-qr" \\
+  --project="\${PROJECT_ID}" \\
+  --zone="\${ZONE}" \\
+  --node-id="\${VM_NAME}" \\
+  --accelerator-type="${cfg.accelPrefix}-${state.chipCount}" \\
+  --runtime-version="${cfg.runtime}" \\
+  --reserved \\
+${qrNetFlags}
+`}
+# ------------------------------------------------------------------------------
+# Option B: Cloud TPU Queued Resource (Pay-as-you-go DWS Flex / Spot fallback)
+# Uncomment below if running without a Calendar Mode reservation:
+# ------------------------------------------------------------------------------
+# gcloud compute tpus queued-resources create "\${VM_NAME}-qr" \\
+#   --project="\${PROJECT_ID}" \\
+#   --zone="\${ZONE}" \\
+#   --node-id="\${VM_NAME}" \\
+#   --accelerator-type="${cfg.accelPrefix}-${state.chipCount}" \\
+#   --runtime-version="${cfg.runtime}" \\
+#   --valid-until-duration="7200s" \\
+${qrNetFlags.replace(/^/gm, '# ')} \\
+#   --async
+`;
+    }
+
+    function renderScript() {
+      const map = {
+        scan: { file: 'check-tpu-capacity.sh', fn: buildScanScript },
+        book: { file: 'book-tpu-calendar.sh', fn: buildBookScript },
+        launch: { file: 'launch-tpu-vm.sh', fn: buildLaunchScript }
+      };
+      const entry = map[state.activeScript] || map.scan;
+      const text = entry.fn();
+      document.getElementById('activeFilename').textContent = entry.file;
+      document.getElementById('scriptOutput').textContent = text;
+      document.getElementById('lineCountBadge').textContent = `${text.split('\n').length} lines`;
+    }
+
+    function renderAll() {
+      renderVersionCards();
+      renderChipSelect();
+      renderRegions();
+      renderPricing();
+      renderScript();
+    }
+
+    // JSON Slot Visualizer
+    function renderVisualSlots(rawText) {
+      const errEl = document.getElementById('vizError');
+      const outEl = document.getElementById('vizResults');
+      errEl.classList.add('hidden');
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (e) {
+        errEl.textContent = `Invalid JSON: ${e.message}`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const slots = [];
+      const project = parsed.project || state.projectId;
+      const defaultVer = parsed.tpuVersion || state.tpuVersion;
+      const defaultChips = parsed.chipCount || state.chipCount;
+
+      function extractFromAdvice(adviceObj, regionHint, ver, chips) {
+        const recs = adviceObj?.recommendations || (Array.isArray(adviceObj) ? adviceObj : []);
+        recs.forEach((rec, idx) => {
+          (rec.shards || [rec]).forEach(sh => {
+            if (sh.location || sh.startTime || sh.zone) {
+              slots.push({
+                region: regionHint || (sh.location ? sh.location.replace(/-[a-z0-9]+$/, '') : 'unknown'),
+                zone: sh.location || sh.zone || 'unknown',
+                startTime: sh.startTime || '',
+                endTime: sh.endTime || '',
+                tpuVersion: ver,
+                chips: sh.tpuCount || sh.chipCount || chips,
+                rank: idx + 1
+              });
+            }
+          });
+        });
+      }
+
+      if (Array.isArray(parsed.results)) {
+        parsed.results.forEach(r => extractFromAdvice(r.advice, r.region, r.tpuVersion || defaultVer, r.chipCount || defaultChips));
+      } else {
+        extractFromAdvice(parsed, '', defaultVer, defaultChips);
+      }
+
+      if (slots.length === 0) {
+        outEl.innerHTML = `<div class="p-6 text-center rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">No open Calendar Mode slots found in this JSON payload. Try widening your date range, shortening duration, or adding additional regions (e.g. <code>us-east1</code>, <code>europe-west4</code>).</div>`;
+        return;
+      }
+
+      outEl.innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-emerald-400">Found ${slots.length} Open TPU Slot(s)</span>
+          <span class="font-mono text-muted-custom">Project: ${project}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${slots.map((s, i) => {
+            const durDays = (s.startTime && s.endTime) ? Math.max(1, Math.round((new Date(s.endTime) - new Date(s.startTime)) / 86400000)) : '?';
+            const rate = (TPU_CATALOG[s.tpuVersion]?.pricing.calendar) || 1.89;
+            const est = typeof durDays === 'number' ? `$${(rate * Number(s.chips) * durDays * 24).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A';
+            const cmd = `gcloud compute future-reservations create tpu-${s.tpuVersion.toLowerCase()}-${s.chips}c-${i + 1} --project=${project} --zone=${s.zone} --tpu-version=${s.tpuVersion} --chip-count=${s.chips} --reservation-mode=CALENDAR --planning-status=SUBMITTED --require-specific-reservation --start-time=${s.startTime} --end-time=${s.endTime}`;
+            return `
+              <div class="p-4 rounded-xl bg-code-custom border border-emerald-500/30 space-y-2.5 text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="font-mono font-bold text-emerald-300 text-sm">${s.zone}</span>
+                  <span class="badge bg-emerald-500/20 text-emerald-300">${s.tpuVersion} · ${s.chips} chip(s)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 font-mono text-[11px]">
+                  <div><span class="text-muted-custom block">Start (UTC)</span>${s.startTime || 'n/a'}</div>
+                  <div><span class="text-muted-custom block">End (UTC)</span>${s.endTime || 'n/a'}</div>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-custom text-[11px]">
+                  <span>Duration: <strong>${durDays}d</strong> · Est: <strong class="text-sky-300">${est}</strong></span>
+                  <button type="button" class="copy-slot-cmd px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold" data-cmd="${cmd.replace(/"/g, '&quot;')}">Copy Book Cmd</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      outEl.querySelectorAll('.copy-slot-cmd').forEach(btn => {
+        btn.addEventListener('click', () => {
+          navigator.clipboard.writeText(btn.dataset.cmd).then(() => {
+            const prev = btn.textContent;
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = prev; }, 1800);
+          });
+        });
+      });
+    }
+
+    // Event bindings
+    document.getElementById('chipCountSelect').addEventListener('change', e => {
+      state.chipCount = Number(e.target.value);
+      renderChipSelect();
+      renderPricing();
+      renderScript();
+    });
+    document.getElementById('workloadTypeSelect').addEventListener('change', e => {
+      state.workloadType = e.target.value;
+      renderScript();
+    });
+
+    document.getElementById('paramProjectId').value = state.projectId;
+    document.getElementById('optSaveLocal').checked = Boolean(localStorage.getItem('tpu_explorer_project_id'));
+    document.getElementById('paramStartFrom').value = state.startFrom;
+    document.getElementById('paramStartTo').value = state.startTo;
+
+    ['paramProjectId', 'paramStartFrom', 'paramStartTo', 'paramMinDays', 'paramMaxDays', 'paramNetwork', 'paramSubnet'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        state.projectId = document.getElementById('paramProjectId').value;
+        state.startFrom = document.getElementById('paramStartFrom').value;
+        state.startTo = document.getElementById('paramStartTo').value;
+        state.minDays = document.getElementById('paramMinDays').value;
+        state.maxDays = document.getElementById('paramMaxDays').value;
+        state.network = document.getElementById('paramNetwork').value;
+        state.subnet = document.getElementById('paramSubnet').value;
+        if (document.getElementById('optSaveLocal').checked) {
+          localStorage.setItem('tpu_explorer_project_id', state.projectId);
+        }
+        renderPricing();
+        renderScript();
+      });
+    });
+
+    document.getElementById('optSaveLocal').addEventListener('change', e => {
+      if (e.target.checked) localStorage.setItem('tpu_explorer_project_id', state.projectId);
+      else localStorage.removeItem('tpu_explorer_project_id');
+    });
+
+    document.getElementById('optInternalIps').addEventListener('change', e => {
+      state.internalIps = e.target.checked;
+      renderScript();
+    });
+
+    document.getElementById('btnRegionsUS').addEventListener('click', () => {
+      state.selectedRegions = new Set(TPU_CATALOG[state.tpuVersion].regions.filter(r => r.geo === 'US').map(r => r.region));
+      renderRegions(); renderScript();
+    });
+    document.getElementById('btnRegionsAll').addEventListener('click', () => {
+      state.selectedRegions = new Set(TPU_CATALOG[state.tpuVersion].regions.map(r => r.region));
+      renderRegions(); renderScript();
+    });
+    document.getElementById('btnRegionsClear').addEventListener('click', () => {
+      state.selectedRegions.clear();
+      renderRegions(); renderScript();
+    });
+
+    document.querySelectorAll('.script-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.script-tab').forEach(b => {
+          b.className = 'script-tab px-3 py-1.5 rounded-lg text-muted-custom hover:text-white border border-transparent';
+        });
+        btn.className = 'script-tab px-3 py-1.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-semibold';
+        state.activeScript = btn.dataset.script;
+        renderScript();
+      });
+    });
+
+    document.querySelectorAll('.main-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.main-tab').forEach(b => {
+          b.classList.remove('border-indigo-500', 'text-indigo-400');
+          b.classList.add('border-transparent', 'text-muted-custom');
+        });
+        btn.classList.add('border-indigo-500', 'text-indigo-400');
+        btn.classList.remove('border-transparent', 'text-muted-custom');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('btnCopyCode').addEventListener('click', () => {
+      const code = document.getElementById('scriptOutput').textContent;
+      navigator.clipboard.writeText(code).then(() => {
+        const btn = document.getElementById('btnCopyCode');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = 'Copy Script'; }, 1800);
+      });
+    });
+
+    document.getElementById('btnDownloadCode').addEventListener('click', () => {
+      const code = document.getElementById('scriptOutput').textContent;
+      const fname = document.getElementById('activeFilename').textContent;
+      const blob = new Blob([code], { type: 'text/x-sh' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fname; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btnLoadSampleJson').addEventListener('click', () => {
+      const sample = {
+        generatedAt: new Date().toISOString(),
+        project: state.projectId,
+        tpuVersion: state.tpuVersion,
+        chipCount: state.chipCount,
+        results: [
+          {
+            region: 'us-east5',
+            tpuVersion: state.tpuVersion,
+            chipCount: state.chipCount,
+            advice: {
+              recommendations: [
+                { shards: [{ location: 'us-east5-a', startTime: `${isoDateOffset(2)}T00:00:00Z`, endTime: `${isoDateOffset(16)}T00:00:00Z`, tpuCount: state.chipCount }] },
+                { shards: [{ location: 'us-east5-b', startTime: `${isoDateOffset(5)}T00:00:00Z`, endTime: `${isoDateOffset(35)}T00:00:00Z`, tpuCount: state.chipCount }] }
+              ]
+            }
+          },
+          {
+            region: 'us-east1',
+            tpuVersion: state.tpuVersion,
+            chipCount: state.chipCount,
+            advice: {
+              recommendations: [
+                { shards: [{ location: 'us-east1-d', startTime: `${isoDateOffset(3)}T00:00:00Z`, endTime: `${isoDateOffset(33)}T00:00:00Z`, tpuCount: state.chipCount }] }
+              ]
+            }
+          }
+        ]
+      };
+      document.getElementById('jsonInput').value = JSON.stringify(sample, null, 2);
+      renderVisualSlots(document.getElementById('jsonInput').value);
+    });
+
+    document.getElementById('btnParseJson').addEventListener('click', () => {
+      renderVisualSlots(document.getElementById('jsonInput').value);
+    });
+    document.getElementById('btnClearJson').addEventListener('click', () => {
+      document.getElementById('jsonInput').value = '';
+      document.getElementById('vizError').classList.add('hidden');
+      document.getElementById('vizResults').innerHTML = '<div class="text-xs text-muted-custom text-center py-8 border border-dashed border-custom rounded-xl">Paste JSON output above and click <strong>Visualize Slots</strong>.</div>';
+    });
+
+    // Theme
+    if (localStorage.getItem('gcp_theme') === 'light') {
+      document.body.classList.add('light');
+      document.getElementById('themeIcon').textContent = '🌙';
+      document.getElementById('themeText').textContent = 'Dark';
+    }
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      const isLight = document.body.classList.contains('light');
+      document.getElementById('themeIcon').textContent = isLight ? '🌙' : '☀️';
+      document.getElementById('themeText').textContent = isLight ? 'Dark' : 'Light';
+      localStorage.setItem('gcp_theme', isLight ? 'light' : 'dark');
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

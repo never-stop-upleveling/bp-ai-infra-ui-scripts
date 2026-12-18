@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GCP DWS Flex-Spray Script Architect</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>GCP DWS Flex-Spray Script Architect (TPU &amp; GPU)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -168,6 +168,10 @@
       
       <!-- Top Actions & Navigation Switcher -->
       <div class="flex flex-wrap items-center gap-2.5">
+        <a href="tpu-capacity-explorer.html" class="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 text-sm font-semibold text-indigo-300 hover:bg-indigo-500/20 transition flex items-center gap-1.5">
+          <span>🔍</span>
+          <span>TPU Capacity</span>
+        </a>
         <span class="px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-400 border border-sky-500/30 text-sm font-semibold flex items-center gap-1.5">
           <span>⚡</span>
           <span>Flex Spray</span>
@@ -625,6 +629,50 @@
   <script>
     const ACCELERATORS = [
       {
+        id: 'v6e-1',
+        name: 'Cloud TPU v6e Trillium (1 chip)',
+        family: 'TPU v6e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv6e',
+        vram: '32 GB HBM (ct6e-standard-1t)',
+        network: 'Cloud TPU Queued Resources',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'us-central1-b', 'europe-west4-a'],
+        bestFor: 'Single-chip TPU dev, inference & prototyping'
+      },
+      {
+        id: 'v6e-4',
+        name: 'Cloud TPU v6e Trillium (4 chips)',
+        family: 'TPU v6e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv6e',
+        vram: '128 GB HBM (ct6e-standard-4t)',
+        network: '2x2 ICI · Cloud TPU Queued Resources',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'us-central1-b', 'europe-west4-a'],
+        bestFor: 'Multi-chip JAX / TorchTPU training & eval'
+      },
+      {
+        id: 'v5litepod-4',
+        name: 'Cloud TPU v5e Lite (4 chips)',
+        family: 'TPU v5e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv5-lite',
+        vram: '64 GB HBM (ct5lp-hightpu-4t)',
+        network: '2x2 ICI · Cloud TPU Queued Resources',
+        zones: ['us-central1-a', 'us-south1-a', 'us-west1-c', 'us-west4-a', 'europe-west4-b'],
+        bestFor: 'Broadly available TPU v5e inference & training'
+      },
+      {
+        id: 'v5p-8',
+        name: 'Cloud TPU v5p (8 chips)',
+        family: 'TPU v5p',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv5',
+        vram: '760 GB HBM (95 GB/chip)',
+        network: '3D Torus ICI · Cloud TPU Queued Resources',
+        zones: ['us-central1-a', 'us-east5-a', 'europe-west4-b'],
+        bestFor: 'Large-scale multi-host TPU training'
+      },
+      {
         id: 'a3-ultragpu-8g',
         name: 'NVIDIA H200 (8x 141GB)',
         family: 'Hopper Ultra',
@@ -681,7 +729,7 @@
     ];
 
     const state = {
-      selectedAccelerators: ['a3-megagpu-8g'],
+      selectedAccelerators: ['v6e-1'],
       selectedZones: new Set(),
       projectId: '${PROJECT_ID:-my-project}',
       prefix: 'qspray',
@@ -835,6 +883,102 @@
     function generateScript() {
       const candidateZones = Array.from(state.selectedZones).join(' ');
       const machineTypes = state.selectedAccelerators.join(' ');
+      const selectedAccObjs = ACCELERATORS.filter(a => state.selectedAccelerators.includes(a.id));
+      const hasTpu = selectedAccObjs.some(a => a.isTpu);
+
+      if (hasTpu) {
+        const tpuAccs = selectedAccObjs.filter(a => a.isTpu);
+        const tpuIds = tpuAccs.map(a => a.id).join(' ');
+        const runtimeCase = tpuAccs.map(a => `    ${a.id}) echo "${a.runtimeVersion}" ;;`).join('\n');
+        const internalFlag = state.externalIp ? '' : '      --internal-ips \\';
+        const tpuScript = `#!/usr/bin/env bash
+# ==============================================================================
+# tpu-flex-spray.sh — Cloud TPU Queued Resources Multi-Zone Capacity Hunter
+# ==============================================================================
+# Uses gcloud compute tpus queued-resources create (Cloud TPU API) across zones,
+# polls state every 30s, and cancels losing queued requests once one activates.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="\${PROJECT_ID:-${state.projectId}}"
+PREFIX="${state.prefix}"
+VALID_DURATION="${state.validDuration}"
+TPU_TYPES=(${tpuIds})
+ZONES=(${candidateZones})
+
+get_runtime() {
+  case "\$1" in
+${runtimeCase}
+    *) echo "v2-alpha-tpuv6e" ;;
+  esac
+}
+
+echo ">>> Checking Zonal TPU Quotas (tpu.googleapis.com) for \$PROJECT_ID..."
+gcloud beta quotas info list --project="\$PROJECT_ID" --service=tpu.googleapis.com \\
+  --filter="quotaDisplayName~TPU" \\
+  --format="table(quotaId,quotaDisplayName,dimensionsInfos[0].details.value)" 2>/dev/null || true
+echo
+
+QUEUED_RESOURCES=()
+echo ">>> Phase 1: Submitting parallel Cloud TPU Queued Resources..."
+for zone in "\${ZONES[@]}"; do
+  for accel in "\${TPU_TYPES[@]}"; do
+    RUNTIME=\$(get_runtime "\$accel")
+    QR_NAME="\${PREFIX}-\${zone//-/}-\${accel//-/}-\$(date +%s)"
+    NODE_ID="\${QR_NAME}-node"
+    echo "  Submitting TPU QR: \$QR_NAME (\$accel / \$RUNTIME) in \$zone..."
+    gcloud compute tpus queued-resources create "\$QR_NAME" \\
+      --project="\$PROJECT_ID" \\
+      --zone="\$zone" \\
+      --node-id="\$NODE_ID" \\
+      --accelerator-type="\$accel" \\
+      --runtime-version="\$RUNTIME" \\
+      --valid-until-duration="\$VALID_DURATION" \\
+${internalFlag}
+      --async || true
+    QUEUED_RESOURCES+=("\$QR_NAME:\$zone")
+    sleep 0.5
+  done
+done
+
+echo ">>> Phase 2: Polling TPU Queued Resource states every 30s..."
+WINNER_QR=""
+WINNER_ZONE=""
+while true; do
+  for item in "\${QUEUED_RESOURCES[@]}"; do
+    qr="\${item%%:*}"
+    zone="\${item##*:}"
+    STATE=\$(gcloud compute tpus queued-resources describe "\$qr" \\
+      --project="\$PROJECT_ID" --zone="\$zone" --format='value(state.state)' 2>/dev/null || true)
+    echo "[\$(date +%T)] \$qr (\$zone) -> \${STATE:-UNKNOWN}"
+    if [[ "\$STATE" == "ACTIVE" || "\$STATE" == "ACCEPTED" ]]; then
+      WINNER_QR="\$qr"
+      WINNER_ZONE="\$zone"
+      echo ">>> TPU CAPACITY GRANTED: \$WINNER_QR in \$WINNER_ZONE!"
+      break 2
+    fi
+  done
+  sleep 30
+done
+
+echo ">>> Phase 3: Cancelling losing TPU queued requests..."
+for item in "\${QUEUED_RESOURCES[@]}"; do
+  qr="\${item%%:*}"
+  zone="\${item##*:}"
+  if [[ "\$qr" != "\$WINNER_QR" ]]; then
+    gcloud compute tpus queued-resources delete "\$qr" \\
+      --project="\$PROJECT_ID" --zone="\$zone" --quiet --async &
+  fi
+done
+wait
+echo ">>> Done. Active TPU QR: \$WINNER_QR in \$WINNER_ZONE."
+`;
+        document.getElementById('generatedFileName').textContent = 'tpu-flex-spray.sh';
+        document.getElementById('codeOutput').textContent = tpuScript;
+        updateCodeLineCount();
+        return;
+      }
+      document.getElementById('generatedFileName').textContent = 'flex-spray.sh';
       const ipFlag = state.externalIp ? '' : '--no-address';
       const fuseScript = state.gcsFuse ? `
 echo ">>> Auto-Mounting GCS Bucket '${state.gcsBucket}' via Cloud Storage FUSE..."

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GCP Spot-Spray Script Architect</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>GCP Spot-Spray Script Architect (TPU &amp; GPU)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -168,6 +168,10 @@
       
       <!-- Top Actions & Navigation Switcher -->
       <div class="flex flex-wrap items-center gap-2.5">
+        <a href="tpu-capacity-explorer.html" class="px-3 py-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 text-sm font-semibold text-indigo-300 hover:bg-indigo-500/20 transition flex items-center gap-1.5">
+          <span>🔍</span>
+          <span>TPU Capacity</span>
+        </a>
         <a href="flex-spray.html" class="px-3 py-1.5 rounded-lg border border-custom bg-card-custom text-sm font-medium hover:border-sky-500 transition flex items-center gap-1.5 text-muted-custom hover:text-[var(--text)]">
           <span>⚡</span>
           <span>Flex Spray</span>
@@ -604,6 +608,50 @@
   <script>
     const ACCELERATORS = [
       {
+        id: 'v6e-1',
+        name: 'Cloud TPU v6e Trillium (1 chip)',
+        family: 'TPU v6e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv6e',
+        vram: '32 GB HBM (ct6e-standard-1t)',
+        network: 'Cloud TPU Spot VM',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'us-central1-b', 'europe-west4-a'],
+        bestFor: 'Low-cost checkpointed single-chip TPU experiments'
+      },
+      {
+        id: 'v6e-4',
+        name: 'Cloud TPU v6e Trillium (4 chips)',
+        family: 'TPU v6e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv6e',
+        vram: '128 GB HBM (ct6e-standard-4t)',
+        network: '2x2 ICI · Cloud TPU Spot VM',
+        zones: ['us-east5-a', 'us-east5-b', 'us-east1-d', 'us-central1-b', 'europe-west4-a'],
+        bestFor: 'Interruptible multi-chip TPU training runs'
+      },
+      {
+        id: 'v5litepod-4',
+        name: 'Cloud TPU v5e Lite (4 chips)',
+        family: 'TPU v5e',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv5-lite',
+        vram: '64 GB HBM (ct5lp-hightpu-4t)',
+        network: '2x2 ICI · Cloud TPU Spot VM',
+        zones: ['us-central1-a', 'us-south1-a', 'us-west1-c', 'us-west4-a', 'europe-west4-b'],
+        bestFor: 'Spot TPU v5e evaluation & batch jobs'
+      },
+      {
+        id: 'v5p-8',
+        name: 'Cloud TPU v5p (8 chips)',
+        family: 'TPU v5p',
+        isTpu: true,
+        runtimeVersion: 'v2-alpha-tpuv5',
+        vram: '760 GB HBM (95 GB/chip)',
+        network: '3D Torus ICI · Cloud TPU Spot VM',
+        zones: ['us-central1-a', 'us-east5-a', 'europe-west4-b'],
+        bestFor: 'Spot multi-host TPU v5p experiments'
+      },
+      {
         id: 'a3-ultragpu-8g',
         name: 'NVIDIA H200 (8x 141GB)',
         family: 'Hopper Ultra',
@@ -660,7 +708,7 @@
     ];
 
     const state = {
-      selectedAccelerators: ['a3-megagpu-8g'],
+      selectedAccelerators: ['v6e-1'],
       selectedZones: new Set(),
       projectId: '${PROJECT_ID:-my-project}',
       prefix: 'spotspray',
@@ -814,6 +862,84 @@
     function generateScript() {
       const candidateZones = Array.from(state.selectedZones).join(' ');
       const machineTypes = state.selectedAccelerators.join(' ');
+      const selectedAccObjs = ACCELERATORS.filter(a => state.selectedAccelerators.includes(a.id));
+      const hasTpu = selectedAccObjs.some(a => a.isTpu);
+
+      if (hasTpu) {
+        const tpuAccs = selectedAccObjs.filter(a => a.isTpu);
+        const tpuIds = tpuAccs.map(a => a.id).join(' ');
+        const runtimeCase = tpuAccs.map(a => `    ${a.id}) echo "${a.runtimeVersion}" ;;`).join('\n');
+        const internalFlag = state.externalIp ? '' : '        --internal-ips \\';
+        const tpuScript = `#!/usr/bin/env bash
+# ==============================================================================
+# tpu-spot-spray.sh — Cloud TPU Spot Availability Probe & Round-Robin Hunter
+# ==============================================================================
+# Probes supported TPU shapes per zone and runs synchronous Spot TPU VM creation.
+# ==============================================================================
+set -euo pipefail
+
+PROJECT_ID="\${PROJECT_ID:-${state.projectId}}"
+PREFIX="${state.prefix}"
+ROUNDS="${state.spotRounds}"
+SLEEP="${state.spotSleep}"
+TPU_TYPES=(${tpuIds})
+ZONES=(${candidateZones})
+
+get_runtime() {
+  case "\$1" in
+${runtimeCase}
+    *) echo "v2-alpha-tpuv6e" ;;
+  esac
+}
+
+echo ">>> Pre-Checking Zonal TPU Quotas (tpu.googleapis.com)..."
+gcloud beta quotas info list --project="\$PROJECT_ID" --service=tpu.googleapis.com \\
+  --filter="quotaDisplayName~TPU" \\
+  --format="table(quotaId,quotaDisplayName,dimensionsInfos[0].details.value)" 2>/dev/null || true
+echo
+
+echo ">>> Probing Supported Accelerator Types per Candidate Zone..."
+for zone in "\${ZONES[@]}"; do
+  SUPPORTED=\$(gcloud compute tpus accelerator-types list --project="\$PROJECT_ID" --zone="\$zone" --format="value(type)" 2>/dev/null | tr '\\n' ' ' || true)
+  echo "  \$zone: \${SUPPORTED:-unavailable}"
+done
+echo
+
+for r in \$(seq 1 "\$ROUNDS"); do
+  echo "--- Spot Probe Round \$r of \$ROUNDS ---"
+  for zone in "\${ZONES[@]}"; do
+    for accel in "\${TPU_TYPES[@]}"; do
+      RUNTIME=\$(get_runtime "\$accel")
+      NODE_NAME="\${PREFIX}-\${zone//-/}-\${accel//-/}-\$(date +%s)"
+      echo -n "Probing Spot TPU \$accel in \$zone (\$NODE_NAME)... "
+      if gcloud compute tpus tpu-vm create "\$NODE_NAME" \\
+        --project="\$PROJECT_ID" \\
+        --zone="\$zone" \\
+        --accelerator-type="\$accel" \\
+        --version="\$RUNTIME" \\
+        --spot \\
+${internalFlag}
+        --quiet 2>/dev/null; then
+        echo "SUCCESS! Spot TPU active in \$zone"
+        echo "Connect: gcloud compute tpus tpu-vm ssh \$NODE_NAME --project=\$PROJECT_ID --zone=\$zone"
+        exit 0
+      else
+        echo "Stockout"
+      fi
+    done
+  done
+  echo "Sleeping \${SLEEP}s before next round..."
+  sleep "\$SLEEP"
+done
+echo "No Spot TPU capacity acquired after \$ROUNDS rounds."
+exit 1
+`;
+        document.getElementById('generatedFileName').textContent = 'tpu-spot-spray.sh';
+        document.getElementById('codeOutput').textContent = tpuScript;
+        updateCodeLineCount();
+        return;
+      }
+      document.getElementById('generatedFileName').textContent = 'spot-spray.sh';
       const ipFlag = state.externalIp ? '' : '--no-address';
       const fuseScript = state.gcsFuse ? `
 echo ">>> Auto-Mounting GCS Bucket '${state.gcsBucket}' via Cloud Storage FUSE..."

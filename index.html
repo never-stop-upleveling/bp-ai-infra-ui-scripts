@@ -42,7 +42,7 @@
           >
         </div>
         <a 
-          href="https://github.com/bhanchand/bp-ai-infra-ui-scripts" 
+          href="https://github.com/never-stop-upleveling/bp-ai-infra-ui-scripts" 
           target="_blank" 
           rel="noopener noreferrer"
           class="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
@@ -75,6 +75,34 @@
   <!-- Grid of Tools -->
   <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="toolsGrid">
+
+      <!-- Featured Card 0: Cloud TPU Live Capacity Explorer -->
+      <div class="tool-card group rounded-xl bg-slate-900 border border-indigo-500/50 hover:border-indigo-400 p-6 flex flex-col justify-between transition-all hover:shadow-xl hover:shadow-indigo-500/10 hover:-translate-y-0.5 md:col-span-2 lg:col-span-3">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <div class="w-10 h-10 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 flex items-center justify-center group-hover:scale-105 transition">
+              <i data-lucide="radar" class="w-5 h-5"></i>
+            </div>
+            <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">NEW · Cloud TPU Capacity</span>
+          </div>
+          <h3 class="text-lg font-bold text-white mb-1 group-hover:text-indigo-400 transition">Cloud TPU Live Capacity &amp; DWS Calendar Mode Explorer</h3>
+          <p class="text-xs text-slate-300 leading-relaxed mb-4 max-w-4xl">
+            Scan live Cloud TPU availability across regions for TPU v6e (Trillium), v5e, and v5p using DWS Calendar Mode Advisor (<code>gcloud compute advice calendar-mode</code>), check zonal <code>tpu.googleapis.com</code> quotas, compare Calendar Mode vs. Flex-Start / Spot / On-Demand costs, generate booking &amp; reservation-bound VM scripts, and paste JSON output to visualize open slots directly in-browser.
+          </p>
+        </div>
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-3 border-t border-slate-800/80">
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/20">TPU v6e (1t / 4t / 8t+)</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">DWS Calendar Advisor</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Live JSON Visualizer</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Zonal TPU Quotas</span>
+          </div>
+          <a href="tpu-capacity-explorer.html" class="inline-flex items-center justify-center gap-2 px-5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
+            <span>Launch TPU Capacity Explorer</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </a>
+        </div>
+      </div>
       
       <!-- Card 1: Cluster Toolkit UI -->
       <div class="tool-card group rounded-xl bg-slate-900 border border-slate-800 hover:border-blue-500/50 p-6 flex flex-col justify-between transition-all hover:shadow-xl hover:shadow-blue-500/5 hover:-translate-y-0.5">
@@ -121,6 +149,7 @@
         <div>
           <div class="flex flex-wrap gap-1.5 mb-4">
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">DWS Flex</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">TPU v6e / v5e / v5p</span>
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">H100 / A100</span>
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Bash Generator</span>
           </div>
@@ -154,6 +183,7 @@
         </div>
         <div>
           <div class="flex flex-wrap gap-1.5 mb-4">
+            <span class="text-[10px] px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300">TPU Calendar Mode</span>
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Reservations</span>
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Slurm</span>
             <span class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">GKE Kueue</span>
